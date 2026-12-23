@@ -242,7 +242,7 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
             )
             if _intentional_silence:
                 self._hmwa_pause_typing_after_silence(event, source)
-            response = self._usage_window_chat_wording(agent_result, self._hmwa_prepend_reasoning(agent_result, response, source, _intentional_silence))
+            response = self._hmwa_prepend_reasoning(agent_result, self._usage_window_chat_wording(agent_result, response), source, _intentional_silence, event)
             _footer_line = self._hmwa_runtime_footer_line(agent_result, source, _turn_seconds)
             from gateway.runtime_footer import FooteredReply  # streamed: the footer goes out as a trailing send instead
             if _footer_line and response and not agent_result.get("already_sent") and not _intentional_silence:

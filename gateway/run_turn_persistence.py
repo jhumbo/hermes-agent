@@ -237,10 +237,12 @@ class GatewayTurnPersistenceMixin:
         "blockquote": ("gateway.reasoning.quote_label_md", "> ", ">"),
     }
 
-    def _hmwa_prepend_reasoning(self, agent_result, response, source, _intentional_silence):
+    def _hmwa_prepend_reasoning(self, agent_result, response, source, _intentional_silence, event=None):
         """Prepend the last reasoning block when show_reasoning is on for this platform. Mattermost
         requires an explicit per-platform opt-in (scratch text, not final-answer content)."""
         block = self._hmwa_reasoning_block(agent_result, response, source, _intentional_silence)
+        if event is not None:
+            event.reasoning_prefix = block
         return f"{block}\n\n{response}" if block else response
 
     def _show_reasoning_for_source(self, source) -> bool:
@@ -835,6 +837,7 @@ class GatewayTurnPersistenceMixin:
             response = ""
 
         adapter = self._delivery_adapter_for(source)
+        spoken = event.spoken_reply(response)
         # Realtime supervisor consult: hand the result back to the voice model (it speaks its
         # own summary) instead of TTS-ing the reply.
         _rt_consumed = False
@@ -845,7 +848,7 @@ class GatewayTurnPersistenceMixin:
                 # drained in-band, ``agent_result`` is the follow-up's (not interrupted) while
                 # ``event.text`` is still the original task — the controller matches both.
                 _rt_consumed = _rt_controller.on_turn_complete(
-                    event.text, response, interrupted=bool(agent_result.get("interrupted")))
+                    event.text, spoken, interrupted=bool(agent_result.get("interrupted")))
             except Exception:
                 logger.warning("realtime consult completion failed", exc_info=True)
         if _rt_consumed:
@@ -862,9 +865,9 @@ class GatewayTurnPersistenceMixin:
             getattr(adapter, "_streaming_tts_turn_completed", lambda *_a, **_k: False)(session_key, run_generation)
         )
         if not _rt_consumed and not _streaming_tts_done and self._should_send_voice_reply(
-            event, response, agent_messages, already_sent=bool(agent_result.get("already_sent")),
+            event, spoken, agent_messages, already_sent=bool(agent_result.get("already_sent")),
         ):
-            await self._send_voice_reply(event, response)
+            await self._send_voice_reply(event, spoken)
 
         # Streamed responses still need MEDIA: files delivered (chunks carry the tags verbatim). Never
         # skip when the agent failed: the error text is new content streaming didn't show.

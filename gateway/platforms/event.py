@@ -188,6 +188,8 @@ class MessageEvent:
     # The voice model spoke the reply (its own summary): adapters neither read it aloud again
     # (classic auto-TTS would talk over that summary) nor post it unless mirrored.
     voice_reply_consumed: bool = False
+    # The reasoning block displayed at the top of this turn's reply; speech leaves it out.
+    reasoning_prefix: str = ""
 
     # Process-local admission receipt, never routing metadata or execution acknowledgement.
     _gateway_accepted: bool = field(default=False, init=False, repr=False, compare=False)
@@ -236,6 +238,14 @@ class MessageEvent:
     _claimed_owner: Optional[tuple[str, Any]] = field(default=None, init=False, repr=False, compare=False)
     _turn_marker_handoff: bool = field(default=False, init=False, repr=False, compare=False)
     _stop_revoked_confirm_keys: set[str] = field(default_factory=set, init=False, repr=False, compare=False)
+
+    def spoken_reply(self, reply: str, raw: str = "") -> str:
+        """``reply`` as it is read aloud: without the reasoning block displayed above it. ``raw`` is the
+        reply before its attachments were taken out, used when that step rewrote the block itself."""
+        block = self.reasoning_prefix
+        if not block:
+            return reply
+        return (reply if reply.startswith(block) else raw or reply).removeprefix(block).lstrip()
 
     def set_turn_origin(self, origin: Any) -> None:
         """Name the Hermes producer of this event's input; any value outside ``TURN_ORIGINS`` is none."""
